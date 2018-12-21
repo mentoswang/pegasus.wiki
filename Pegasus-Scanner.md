@@ -112,21 +112,25 @@ struct get_scanner_request
 
 ##### Main idea of hash/screening range scan
 
-1. seek start_hashkey-start_sortkey
-2. iterate until to start_hashkey-stop_sortkey
-3. seek (next_hashkey-start_sortkey)
-4. iterate until to next_hashkey-stop_sortkey
-5. loop until to seek stop_hashkey-start_sortkey
-6. iterate until to stop_hashkey-stop_sortkey
+- code flow
+  1. **generate first scan range (start_hashkey-start_sortkey, start_hashkey-stop_sortkey)****
+  2. seek start_hashkey-start_sortkey
+  3. iterate until to start_hashkey-stop_sortkey
+  4. **generate next scan range (next_hashkey-start_sortkey, next_hashkey-stop_sortkey)**
+  5. seek (next_hashkey-start_sortkey)
+  6. iterate until to next_hashkey-stop_sortkey
+  7. loop until to seek stop_hashkey-start_sortkey
+  8. iterate until to stop_hashkey-stop_sortkey
+- handle empty and invalid input range
+- ~~reset first_exclusive (from start_inclusive) for new sub range if screening~~
 
 ##### Main idea of reverse scan
 
 - reverse start and stop, both hashkey and sortkey, as well as inclusive flag
   - check empty range, seek, check stop
 - it->SeekForPrev, it->Prev
-- delay determine first sub range for screening
+- delay determine first sub range for screening if no ending key
 - handle empty entry for hash/screening range
-- reset first_exclusive (from start_inclusive) for new sub range if screening
 
 ```c++
 bool pegasus_server_impl::generate_first_scan_range(const rocksdb::Slice start,
@@ -174,10 +178,12 @@ void pegasus_generate_next_blob_by_hashkey(::dsn::blob &next,
 
 - [-start/stop_sortkey] - E2018-12-17 17:22:56.587 (1545038576587724382 325f)  mimic.io-thrd.12895: invalid key range: hash key cannot be empty when sort key is not empty for range scan
   ERROR: get sorted scanner failed, error=hash key can't be empty
+  - 两个原因：没有input hashkey客户端不方便生成start/stop blob传递给服务端；优化器一般不会为这种查询选择index screening
 
 ##### Inclusive behavior
 
 - Both start_inclusive and stop_inclusive flag will be reset to true no matter what input option is for unordered range scanners, as well as sorted scanner.  Current behavior is that we seek [start_hashkey-start_sortkey] as the scan start position, and stop at [stop-hashkey-stop_sortkey].
+  - 原因：执行器会处理边界
 - If inclusive false is honored, we need to seek [start_hashkey+1-start_sortkey+1] for start, and stop at [stop_hashkey-1-stop_sortkey-1], and reset the inclusive flag to true.  Currently we only support inclusive true for both start and stop point.
 
 ## Summary
