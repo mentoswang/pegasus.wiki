@@ -113,7 +113,7 @@ struct get_scanner_request
 ##### Main idea of hash/screening range scan
 
 - code flow
-  1. **generate first scan range (start_hashkey-start_sortkey, start_hashkey-stop_sortkey)****
+  1. **generate first scan range (start_hashkey-start_sortkey, start_hashkey-stop_sortkey)**
   2. seek start_hashkey-start_sortkey
   3. iterate until to start_hashkey-stop_sortkey
   4. **generate next scan range (next_hashkey-start_sortkey, next_hashkey-stop_sortkey)**
